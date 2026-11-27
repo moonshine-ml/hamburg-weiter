@@ -48,6 +48,17 @@ h2{margin:0 0 12px;font-size:20px}
 .range{position:relative;height:8px;background:var(--elbe2);border-radius:4px}
 .range span{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,var(--rain),var(--brick))}
 .pp{text-align:right;color:var(--rain);font-size:14px;white-space:nowrap}
+.hours{display:grid}
+.hsep{font-size:13px;font-weight:700;color:var(--elbe);padding:12px 0 4px;border-bottom:2px solid var(--elbe2)}
+.hr{display:grid;grid-template-columns:3.4em 30px 3em minmax(0,1fr) 4.6em 5.4em;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.hr.now{background:var(--elbe2);border-radius:8px;padding-inline:6px}
+.hr b{font-weight:700}.hr .t{font-weight:700;font-size:17px}
+.hr .d{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr .p{color:var(--rain);text-align:right;white-space:nowrap;font-size:14px}
+.hr .w{color:var(--muted);text-align:right;white-space:nowrap;font-size:14px}
+.more{margin-top:12px;width:100%;background:var(--elbe2);color:var(--ink);border:1px solid var(--line)}
+.more:hover{background:var(--line)}
+@media(max-width:600px){.hr{grid-template-columns:3em 28px 2.8em minmax(0,1fr) 4.4em}.hr .w{display:none}.hr .d{font-size:13px}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .dist{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:var(--elbe2);min-height:44px}
 .dist:hover{outline:2px solid var(--elbe)}.dist:focus-visible{outline:3px solid var(--brick)}
@@ -90,6 +101,11 @@ footer{padding:4px 0 28px}
     <div class="legend"><span><i style="background:var(--brick)"></i>Temperatur (°C)</span><span><i style="background:var(--rain)"></i>Regenwahrscheinlichkeit (%)</span></div>
   </section>
   <section>
+    <h2>Stunde für Stunde</h2>
+    <div class="hours" id="hours"></div>
+    <button class="more" id="more" type="button">Weitere 24 Stunden anzeigen</button>
+  </section>
+  <section>
     <h2>7 Tage</h2>
     <div class="days" id="days"></div>
   </section>
@@ -119,10 +135,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const WMO={0:"Klar",1:"Überwiegend klar",2:"Teilweise bewölkt",3:"Bedeckt",45:"Nebel",48:"Nebel mit Reif",51:"Leichter Niesel",53:"Niesel",55:"Starker Niesel",56:"Gefrierender Niesel",57:"Gefrierender Niesel",61:"Leichter Regen",63:"Regen",65:"Starker Regen",66:"Gefrierender Regen",67:"Gefrierender Regen",71:"Leichter Schneefall",73:"Schneefall",75:"Starker Schneefall",77:"Schneegriesel",80:"Leichte Regenschauer",81:"Regenschauer",82:"Heftige Regenschauer",85:"Schneeschauer",86:"Starke Schneeschauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Gewitter mit Hagel"};
 const kind=c=>c<=1?"sun":c==2?"part":c==3?"cloud":c<=48?"fog":c>=95?"storm":(c>=71&&c<=77)||c==85||c==86?"snow":"rain";
 const cloud='<g><ellipse cx="52" cy="62" rx="30" ry="15" fill="#d9e4ee"/><circle cx="40" cy="55" r="14" fill="#e9f0f6"/><circle cx="58" cy="50" r="18" fill="#f4f8fb"/></g>';
-const sunG=(x,y,r,night)=>night?`<circle cx="${x}" cy="${y}" r="${r}" fill="#f3e7b5"/><circle cx="${x+r*.45}" cy="${y-r*.3}" r="${r*.85}" fill="var(--elbe)"/>`:`<g stroke="#ffcf4a" stroke-width="4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const t=a*Math.PI/180;return `<line x1="${x+Math.cos(t)*(r+6)}" y1="${y+Math.sin(t)*(r+6)}" x2="${x+Math.cos(t)*(r+13)}" y2="${y+Math.sin(t)*(r+13)}"/>`}).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#ffcf4a"/>`;
-function icon(c,day){const k=kind(c),n=!day;
-  if(k=="sun")return sunG(50,50,22,n);
-  if(k=="part")return sunG(38,38,16,n)+cloud;
+const sunG=(x,y,r,night,bg="var(--elbe)")=>night?`<circle cx="${x}" cy="${y}" r="${r}" fill="#f3e7b5"/><circle cx="${x+r*.45}" cy="${y-r*.3}" r="${r*.85}" fill="${bg}"/>`:`<g stroke="#ffcf4a" stroke-width="4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const t=a*Math.PI/180;return `<line x1="${x+Math.cos(t)*(r+6)}" y1="${y+Math.sin(t)*(r+6)}" x2="${x+Math.cos(t)*(r+13)}" y2="${y+Math.sin(t)*(r+13)}"/>`}).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#ffcf4a"/>`;
+function icon(c,day,bg){const k=kind(c),n=!day;
+  if(k=="sun")return sunG(50,50,22,n,bg);
+  if(k=="part")return sunG(38,38,16,n,bg)+cloud;
   if(k=="cloud")return cloud;
   if(k=="fog")return cloud+'<g stroke="#c9d6e2" stroke-width="5" stroke-linecap="round"><line x1="22" y1="84" x2="78" y2="84"/><line x1="30" y1="94" x2="70" y2="94"/></g>';
   if(k=="snow")return cloud+'<g fill="#fff">'+[30,50,70].map((x,i)=>`<circle cx="${x}" cy="${86+(i%2)*6}" r="4"/>`).join('')+'</g>';
@@ -141,7 +157,7 @@ function status(t){$("status").textContent=t}
 async function load(i){
   cur=i;$("sel").value=i;store.set("hhw-dist",i);
   const d=D[i];$("name").textContent=d.n;status("Lade Wetter für "+d.n+" …");
-  const q=`${API}?latitude=${d.la}&longitude=${d.lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset&timezone=Europe%2FBerlin&forecast_days=7`;
+  const q=`${API}?latitude=${d.la}&longitude=${d.lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset&timezone=Europe%2FBerlin&forecast_days=7`;
   try{const r=await fetch(q);if(!r.ok)throw new Error("HTTP "+r.status);data=await r.json();render();
     status("Stand: "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr");}
   catch(e){status("Wetterdaten konnten nicht geladen werden ("+e.message+"). Internetverbindung prüfen und ↻ drücken.")}
@@ -154,8 +170,28 @@ function render(){
   $("desc").textContent=(WMO[c.weather_code]||"–")+" · gefühlt "+r0(c.apparent_temperature)+"°";
   const s=data.daily.sunrise[0].slice(11),u=data.daily.sunset[0].slice(11);
   $("facts").innerHTML=[`Wind ${r0(c.wind_speed_10m)} km/h ${dir(c.wind_direction_10m)}`,`Böen ${r0(c.wind_gusts_10m)} km/h`,`Feuchte ${r0(c.relative_humidity_2m)} %`,`Niederschlag ${c.precipitation} mm`,`☀ ${s} – ${u}`].map(t=>`<span>${esc(t)}</span>`).join('');
-  drawChart();renderDays();
+  drawChart();renderDays();renderHours();
 }
+let hoursN=24;
+function renderHours(){
+  const h=data.hourly,nowH=data.current.time.slice(0,13);let st=h.time.findIndex(t=>t.slice(0,13)==nowH);if(st<0)st=0;
+  const end=Math.min(st+hoursN,h.time.length);let o='',lastDay='';
+  for(let i=st;i<end;i++){
+    const t=h.time[i],day=t.slice(0,10);
+    if(day!==lastDay){lastDay=day;const dt=new Date(day+"T12:00"),td=data.daily.time;
+      const lbl=day==td[0]?"Heute":day==td[1]?"Morgen":dt.toLocaleDateString("de-DE",{weekday:"long"});
+      o+=`<div class="hsep">${esc(lbl+", "+dt.toLocaleDateString("de-DE",{day:"numeric",month:"long"}))}</div>`}
+    const c=h.weather_code[i],pp=h.precipitation_probability[i],mm=h.precipitation[i];
+    o+=`<div class="hr${i==st?" now":""}"><b>${i==st?"Jetzt":esc(String(+t.slice(11,13)))+" Uhr"}</b>
+      <svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">${icon(c,h.is_day[i],i==st?"var(--elbe2)":"var(--card)")}</svg>
+      <span class="t">${r0(h.temperature_2m[i])}°</span>
+      <span class="d">${esc(WMO[c]||"")} · gefühlt ${r0(h.apparent_temperature[i])}°</span>
+      <span class="p">💧 ${pp??"–"} %${mm>0?"<br>"+esc(mm)+" mm":""}</span>
+      <span class="w">💨 ${r0(h.wind_speed_10m[i])} km/h<br>Böen ${r0(h.wind_gusts_10m[i])}</span></div>`}
+  $("hours").innerHTML=o;
+  const left=h.time.length-st-hoursN;$("more").hidden=left<=0;
+}
+$("more").addEventListener("click",()=>{hoursN+=24;renderHours()});
 function renderDays(){
   const d=data.daily,mn=Math.min(...d.temperature_2m_min),mx=Math.max(...d.temperature_2m_max),sp=Math.max(mx-mn,1);
   $("days").innerHTML=d.time.map((t,i)=>{

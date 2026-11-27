@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamburg Wetter</title>
+<meta name="apple-mobile-web-app-title" content="HH Wetter">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f4c75">
+<style>
+/* VOICE: ruhig, hanseatisch, klar – wie eine Wettertafel am Hafen
+   IDEA: Pegel- und Wettertafel an den Landungsbrücken, je Stadtteil
+   PICTURE: großes Wetterzeichen + Temperatur des aktuellen Stadtteils
+   COLOUR/TYPE: Elbblau, Backsteinrot als Akzent, weiß; Systemschrift (keine externen Fonts, Datenschutz)
+   LAYOUT: Kopfband mit Ort, darunter 24h-Verlauf, 7 Tage, alle Stadtteile */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7fa,#0c1620);--card:light-dark(#ffffff,#13212e);--ink:light-dark(#0f2233,#e8eef4);
+--muted:light-dark(#566a7c,#9db0c1);--elbe:light-dark(#0f4c75,#1d6fa5);--elbe2:light-dark(#dbe9f4,#173247);
+--brick:#c2452d;--rain:light-dark(#3d8bd1,#5aa9ea);--line:light-dark(#dfe6ec,#22384b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,14px)}
+header.hero{background:var(--elbe);color:#fff;padding:20px 0 28px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.brand{font-weight:700;font-size:15px;opacity:.85}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:0 14px}
+select option{color:#000}
+button{cursor:pointer}button:hover{background:rgba(255,255,255,.22)}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,40px);align-items:center;margin-top:22px}
+.icon{width:clamp(110px,22vw,170px);height:clamp(110px,22vw,170px)}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;text-wrap:balance}
+.temp{font-size:clamp(56px,11vw,96px);font-weight:700;line-height:1;letter-spacing:-2px}
+.desc{font-size:18px;opacity:.95}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:15px;opacity:.9}
+.facts span{white-space:nowrap}
+.status{font-size:14px;margin-top:12px;opacity:.85;min-height:1.5em}
+main section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px clamp(14px,3vw,24px);margin:18px 0}
+h2{margin:0 0 12px;font-size:20px}
+.fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.days{display:grid;gap:2px}
+.day{display:grid;grid-template-columns:5.5em 34px minmax(0,1fr) 4.2em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.day:last-child{border-bottom:0}
+.day b{font-weight:600}.day small{color:var(--muted);display:block;font-size:13px}
+.range{position:relative;height:8px;background:var(--elbe2);border-radius:4px}
+.range span{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,var(--rain),var(--brick))}
+.pp{text-align:right;color:var(--rain);font-size:14px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.dist{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:var(--elbe2);min-height:44px}
+.dist:hover{outline:2px solid var(--elbe)}.dist:focus-visible{outline:3px solid var(--brick)}
+.dist.on{background:var(--elbe);color:#fff}
+.dist strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:13px;color:var(--muted)}
+.note a{color:inherit}
+footer{padding:4px 0 28px}
+@media(max-width:600px){.now{grid-template-columns:1fr;justify-items:start}.day{grid-template-columns:4.6em 30px minmax(0,1fr) 3.6em;gap:8px}}
+@media(prefers-reduced-motion:no-preference){.icon{animation:float 6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">Hamburg Wetter · nach Stadtteil</div>
+      <div class="controls">
+        <select id="sel" aria-label="Stadtteil wählen"></select>
+        <button id="loc" type="button">📍 Mein Standort</button>
+        <button id="ref" type="button" aria-label="Aktualisieren">↻</button>
+      </div>
+    </div>
+    <div class="now">
+      <svg class="icon" id="icon" viewBox="0 0 100 100" aria-hidden="true"></svg>
+      <div>
+        <h1 id="name">Hamburg</h1>
+        <div class="temp" id="temp">–</div>
+        <div class="desc" id="desc">Lade Wetterdaten …</div>
+        <div class="facts" id="facts"></div>
+      </div>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h2>Nächste 24 Stunden</h2>
+    <div class="fig"><svg id="chart" role="img" aria-label="Temperatur und Regen in den nächsten 24 Stunden"></svg></div>
+    <div class="legend"><span><i style="background:var(--brick)"></i>Temperatur (°C)</span><span><i style="background:var(--rain)"></i>Regenwahrscheinlichkeit (%)</span></div>
+  </section>
+  <section>
+    <h2>7 Tage</h2>
+    <div class="days" id="days"></div>
+  </section>
+  <section>
+    <h2>Alle Stadtteile – jetzt</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+  <footer class="note">
+    Wetterdaten: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a> (Modelle u. a. des Deutschen Wetterdienstes). Koordinaten sind ungefähre Stadtteilmitten; die Wettermodelle rechnen in einem Raster von etwa 1–2 km, daher sind Unterschiede zwischen benachbarten Stadtteilen klein.
+    Datenschutz: Dein Standort wird nur in diesem Browser genutzt, um den nächsten Stadtteil zu finden. An Open-Meteo gehen nur die Koordinaten der Stadtteilmitte, nicht deine genaue Position.
+  </footer>
+</main>
+<script>
+{
+const D=[
+["Altona-Altstadt",53.5497,9.9355],["Ottensen",53.5537,9.9206],["Othmarschen",53.5541,9.8916],["Nienstedten",53.5513,9.8478],
+["Blankenese",53.5603,9.8058],["Rissen",53.5833,9.7500],["Bahrenfeld",53.5697,9.9050],["Sternschanze",53.5631,9.9658],
+["St. Pauli",53.5553,9.9636],["Eimsbüttel",53.5752,9.9530],["Eppendorf",53.5933,9.9839],["Winterhude",53.5958,10.0050],
+["Niendorf",53.6214,9.9500],["Fuhlsbüttel",53.6333,10.0167],["Altstadt",53.5503,9.9967],["HafenCity",53.5413,9.9966],
+["St. Georg",53.5553,10.0128],["Uhlenhorst",53.5714,10.0188],["Barmbek",53.5786,10.0400],["Wandsbek",53.5733,10.0789],
+["Volksdorf",53.6500,10.1667],["Finkenwerder",53.5333,9.8667],["Wilhelmsburg",53.4997,10.0000],["Harburg",53.4600,9.9833],
+["Bergedorf",53.4894,10.2117]
+].map(([n,la,lo])=>({n,la,lo}));
+const API="https://api.open-meteo.com/v1/forecast";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const WMO={0:"Klar",1:"Überwiegend klar",2:"Teilweise bewölkt",3:"Bedeckt",45:"Nebel",48:"Nebel mit Reif",51:"Leichter Niesel",53:"Niesel",55:"Starker Niesel",56:"Gefrierender Niesel",57:"Gefrierender Niesel",61:"Leichter Regen",63:"Regen",65:"Starker Regen",66:"Gefrierender Regen",67:"Gefrierender Regen",71:"Leichter Schneefall",73:"Schneefall",75:"Starker Schneefall",77:"Schneegriesel",80:"Leichte Regenschauer",81:"Regenschauer",82:"Heftige Regenschauer",85:"Schneeschauer",86:"Starke Schneeschauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Gewitter mit Hagel"};
+const kind=c=>c<=1?"sun":c==2?"part":c==3?"cloud":c<=48?"fog":c>=95?"storm":(c>=71&&c<=77)||c==85||c==86?"snow":"rain";
+const cloud='<g><ellipse cx="52" cy="62" rx="30" ry="15" fill="#d9e4ee"/><circle cx="40" cy="55" r="14" fill="#e9f0f6"/><circle cx="58" cy="50" r="18" fill="#f4f8fb"/></g>';
+const sunG=(x,y,r,night)=>night?`<circle cx="${x}" cy="${y}" r="${r}" fill="#f3e7b5"/><circle cx="${x+r*.45}" cy="${y-r*.3}" r="${r*.85}" fill="var(--elbe)"/>`:`<g stroke="#ffcf4a" stroke-width="4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const t=a*Math.PI/180;return `<line x1="${x+Math.cos(t)*(r+6)}" y1="${y+Math.sin(t)*(r+6)}" x2="${x+Math.cos(t)*(r+13)}" y2="${y+Math.sin(t)*(r+13)}"/>`}).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#ffcf4a"/>`;
+function icon(c,day){const k=kind(c),n=!day;
+  if(k=="sun")return sunG(50,50,22,n);
+  if(k=="part")return sunG(38,38,16,n)+cloud;
+  if(k=="cloud")return cloud;
+  if(k=="fog")return cloud+'<g stroke="#c9d6e2" stroke-width="5" stroke-linecap="round"><line x1="22" y1="84" x2="78" y2="84"/><line x1="30" y1="94" x2="70" y2="94"/></g>';
+  if(k=="snow")return cloud+'<g fill="#fff">'+[30,50,70].map((x,i)=>`<circle cx="${x}" cy="${86+(i%2)*6}" r="4"/>`).join('')+'</g>';
+  if(k=="storm")return cloud+'<path d="M52 70 L42 88 H52 L46 100 L64 80 H54 L60 70Z" fill="#ffcf4a"/>';
+  return cloud+'<g stroke="#7fc0f5" stroke-width="4" stroke-linecap="round">'+[32,50,68].map(x=>`<line x1="${x}" y1="80" x2="${x-5}" y2="94"/>`).join('')+'</g>';}
+function smallIcon(c){return `<svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">${icon(c,true)}</svg>`}
+const dirs=["N","NO","O","SO","S","SW","W","NW"],dir=d=>dirs[Math.round(d/45)%8];
+const r0=x=>Math.round(x);
+const dist=(a,b,c,d)=>{const R=6371,t=Math.PI/180,x=(d-b)*t*Math.cos((a+c)/2*t),y=(c-a)*t;return Math.sqrt(x*x+y*y)*R};
+let cur=null,data=null,all=null;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+$("sel").innerHTML=D.map((d,i)=>`<option value="${i}">${esc(d.n)}</option>`).join('');
+function status(t){$("status").textContent=t}
+
+async function load(i){
+  cur=i;$("sel").value=i;store.set("hhw-dist",i);
+  const d=D[i];$("name").textContent=d.n;status("Lade Wetter für "+d.n+" …");
+  const q=`${API}?latitude=${d.la}&longitude=${d.lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset&timezone=Europe%2FBerlin&forecast_days=7`;
+  try{const r=await fetch(q);if(!r.ok)throw new Error("HTTP "+r.status);data=await r.json();render();
+    status("Stand: "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr");}
+  catch(e){status("Wetterdaten konnten nicht geladen werden ("+e.message+"). Internetverbindung prüfen und ↻ drücken.")}
+  markGrid();
+}
+function render(){
+  const c=data.current;
+  $("icon").innerHTML=icon(c.weather_code,c.is_day);
+  $("temp").textContent=r0(c.temperature_2m)+"°";
+  $("desc").textContent=(WMO[c.weather_code]||"–")+" · gefühlt "+r0(c.apparent_temperature)+"°";
+  const s=data.daily.sunrise[0].slice(11),u=data.daily.sunset[0].slice(11);
+  $("facts").innerHTML=[`Wind ${r0(c.wind_speed_10m)} km/h ${dir(c.wind_direction_10m)}`,`Böen ${r0(c.wind_gusts_10m)} km/h`,`Feuchte ${r0(c.relative_humidity_2m)} %`,`Niederschlag ${c.precipitation} mm`,`☀ ${s} – ${u}`].map(t=>`<span>${esc(t)}</span>`).join('');
+  drawChart();renderDays();
+}
+function renderDays(){
+  const d=data.daily,mn=Math.min(...d.temperature_2m_min),mx=Math.max(...d.temperature_2m_max),sp=Math.max(mx-mn,1);
+  $("days").innerHTML=d.time.map((t,i)=>{
+    const dt=new Date(t+"T12:00");const name=i==0?"Heute":i==1?"Morgen":dt.toLocaleDateString("de-DE",{weekday:"short"});
+    const l=(d.temperature_2m_min[i]-mn)/sp*100,w=(d.temperature_2m_max[i]-d.temperature_2m_min[i])/sp*100;
+    return `<div class="day"><div><b>${esc(name)}</b><small>${esc(dt.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"}))}</small></div>${smallIcon(d.weather_code[i])}
+    <div><div class="range"><span style="left:${l}%;width:${Math.max(w,3)}%"></span></div><small>${r0(d.temperature_2m_min[i])}° / ${r0(d.temperature_2m_max[i])}° · ${esc(WMO[d.weather_code[i]]||"")}</small></div>
+    <div class="pp">💧 ${d.precipitation_probability_max[i]??"–"} %<small>${d.precipitation_sum[i]} mm</small></div></div>`}).join('');
+}
+function drawChart(){
+  const s=$("chart");if(!data)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const h=data.hourly,nowH=data.current.time.slice(0,13);let st=h.time.findIndex(t=>t.slice(0,13)==nowH);if(st<0)st=0;
+  const N=Math.min(25,h.time.length-st),T=h.temperature_2m.slice(st,st+N),P=h.precipitation_probability.slice(st,st+N),Tm=h.time.slice(st,st+N);
+  const pl=34,pr=10,pt=24,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+  const lo=Math.floor(Math.min(...T))-1,hi=Math.ceil(Math.max(...T))+1;
+  const x=i=>pl+i*iw/(N-1),y=v=>pt+ih-(v-lo)/(hi-lo)*ih,bw=iw/N*.6;
+  const step=W<520?6:3;let o='';
+  for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,yy=y(v);o+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--muted)">${r0(v)}°</text>`}
+  P.forEach((p,i)=>{const bh=(p||0)/100*ih;o+=`<rect x="${x(i)-bw/2}" y="${pt+ih-bh}" width="${bw}" height="${bh}" rx="2" fill="var(--rain)" opacity=".35"/>`});
+  o+=`<polyline fill="none" stroke="var(--brick)" stroke-width="3" stroke-linejoin="round" points="${T.map((v,i)=>x(i)+","+y(v)).join(' ')}"/>`;
+  T.forEach((v,i)=>{if(i%step==0){o+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--brick)"/><text x="${x(i)}" y="${y(v)-9}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${r0(v)}°</text><text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted)">${i==0?"jetzt":esc(Tm[i].slice(11,13))+" h"}</text>`}});
+  s.innerHTML=o;
+}
+const ro=new ResizeObserver(drawChart);ro.observe($("chart"));
+
+async function loadAll(){
+  const q=`${API}?latitude=${D.map(d=>d.la).join(",")}&longitude=${D.map(d=>d.lo).join(",")}&current=temperature_2m,weather_code&timezone=Europe%2FBerlin`;
+  try{const r=await fetch(q);if(!r.ok)throw 0;const j=await r.json();all=Array.isArray(j)?j:[j];}catch(e){all=null}
+  $("grid").innerHTML=D.map((d,i)=>{const c=all&&all[i]&&all[i].current;
+    return `<button class="dist" type="button" data-i="${i}"><span>${esc(d.n)}</span><strong>${c?smallIcon(c.weather_code)+" "+r0(c.temperature_2m)+"°":"–"}</strong></button>`}).join('');
+  markGrid();
+}
+function markGrid(){document.querySelectorAll(".dist").forEach(b=>b.classList.toggle("on",+b.dataset.i===cur))}
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".dist");if(b){load(+b.dataset.i);window.scrollTo({top:0,behavior:"smooth"})}});
+$("sel").addEventListener("change",e=>load(+e.target.value));
+$("ref").addEventListener("click",()=>{load(cur);loadAll()});
+function locate(){
+  if(!navigator.geolocation){status("Standortabfrage wird hier nicht unterstützt – bitte Stadtteil wählen.");return}
+  status("Ermittle Standort …");
+  navigator.geolocation.getCurrentPosition(p=>{
+    const {latitude:a,longitude:b}=p.coords;let best=0,bd=1e9;
+    D.forEach((d,i)=>{const k=dist(a,b,d.la,d.lo);if(k<bd){bd=k;best=i}});
+    if(bd>12){status("Du scheinst nicht in Hamburg zu sein (nächster Stadtteil: "+D[best].n+", "+r0(bd)+" km). Zeige trotzdem "+D[best].n+".")}
+    load(best);
+  },err=>status("Standort nicht verfügbar ("+(err.code==1?"Zugriff abgelehnt":"nicht ermittelbar")+") – bitte Stadtteil wählen."),{enableHighAccuracy:false,timeout:10000,maximumAge:300000});
+}
+$("loc").addEventListener("click",locate);
+const saved=parseInt(store.get("hhw-dist"),10);
+load(Number.isInteger(saved)&&D[saved]?saved:0);loadAll();
+}
+</script>
+</body>
+</html>
